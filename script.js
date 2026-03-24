@@ -1,15 +1,56 @@
 //===========================================
-// AI INTERVIEW QUESTION GENERATOR - MAIN SCRIPT
+// AI INTERVIEW QUESTION GENERATOR - MAIN SCRIPT (CLIENT-SIDE)
 //===========================================
-
-// 🔴 CONNECT TO BACKEND (Relative path for unified app)
-const API_BASE_URL = '';
 
 // State Management
 let currentQuestions = [];
 let currentJobRole = '';
 let currentTopic = '';
 let currentDifficulty = 'Intermediate';
+
+// Database Questions Ported
+const QUESTIONS = {
+    "Python Developer": {
+        "Machine Learning": {
+            "Beginner": [
+                "What is supervised vs unsupervised learning?",
+                "What is a confusion matrix?",
+                "What is feature scaling?",
+                "What is cross-validation?",
+                "What is overfitting and how do you prevent it?",
+                "Explain the difference between classification and regression.",
+                "What is a decision tree?",
+                "What is the k-nearest neighbors algorithm?",
+                "What are hyperparameters?",
+                "What is the purpose of a train-test split?"
+            ],
+            "Intermediate": [
+                "Explain the Random Forest algorithm in detail.",
+                "What is gradient descent and how does it work?",
+                "Explain the role of activation functions in neural networks.",
+                "What is L1 and L2 regularization?",
+                "Explain ensemble learning and give examples.",
+                "How does Support Vector Machine (SVM) work?",
+                "What is Principal Component Analysis (PCA)?",
+                "Explain the bias-variance tradeoff.",
+                "How do you handle imbalanced datasets?",
+                "What are the differences between bagging and boosting?"
+            ],
+            "Advanced": [
+                "Explain the math behind backpropagation.",
+                "What are transformers and why are they revolutionary?",
+                "Explain the self-attention mechanism in detail.",
+                "How does BERT differ from traditional NLP models?",
+                "Explain the architecture and training of GANs.",
+                "How vanishing gradient problem occurs and how to solve it?",
+                "Detail the architecture of LSTMs/GRUs.",
+                "How do you deploy machine learning models at scale?",
+                "Explain reinforcement learning concepts (Q-learning, policy gradients).",
+                "How do you optimize deep learning model inference?"
+            ]
+        }
+    }
+};
 
 // Voice Recognition
 let recognition = null;
@@ -25,24 +66,16 @@ if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
 document.addEventListener('DOMContentLoaded', function() {
     setDifficulty('Intermediate');
     loadStats();
-    console.log('Frontend initialized, connecting to:', API_BASE_URL);
+    console.log('Frontend initialized in Client-Side Only Mode');
 });
 
 // UI Helpers
-function setJobRole(role) {
-    document.getElementById('jobRole').value = role;
-}
-
-function setTopic(topic) {
-    document.getElementById('topic').value = topic;
-}
+function setJobRole(role) { document.getElementById('jobRole').value = role; }
+function setTopic(topic) { document.getElementById('topic').value = topic; }
 
 function setDifficulty(level) {
     currentDifficulty = level;
-    
-    document.querySelectorAll('.difficulty-btn').forEach(btn => {
-        btn.classList.remove('active');
-    });
+    document.querySelectorAll('.difficulty-btn').forEach(btn => btn.classList.remove('active'));
     document.getElementById(`difficulty${level}`).classList.add('active');
 }
 
@@ -63,29 +96,20 @@ function showNotification(message, type = 'info') {
         cursor: pointer;
     `;
     notification.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i> ${message}`;
-    
     document.body.appendChild(notification);
-    
     setTimeout(() => {
         notification.style.animation = 'slideOut 0.3s ease';
         setTimeout(() => notification.remove(), 300);
     }, 3000);
 }
 
-// Stats
-async function loadStats() {
-    try {
-        const response = await fetch(`${API_BASE_URL}/history`);
-        const data = await response.json();
-        if (data.success) {
-            document.getElementById('statGenerated').textContent = data.history.length;
-        }
-    } catch (error) {
-        console.log('Stats loading deferred');
-    }
+// Stats using localStorage
+function loadStats() {
+    const history = JSON.parse(localStorage.getItem('aiQuestionsHistory') || '[]');
+    document.getElementById('statGenerated').textContent = history.length;
 }
 
-// Generate Questions
+// Generate Questions Native Logic
 async function generateQuestions() {
     const jobRole = document.getElementById('jobRole').value.trim();
     const topic = document.getElementById('topic').value.trim();
@@ -96,54 +120,58 @@ async function generateQuestions() {
         return;
     }
     
-    console.log('Generating questions for:', { jobRole, topic, currentDifficulty, count });
-    
     document.getElementById('loadingOverlay').style.display = 'flex';
     document.getElementById('generateBtn').disabled = true;
     
-    try {
-        const response = await fetch(`${API_BASE_URL}/generate-questions`, {
-            method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({
-                job_role: jobRole,
-                topic: topic,
-                difficulty: currentDifficulty,
-                count: count
-            })
-        });
-        
-        console.log('Response status:', response.status);
-        
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-        
-        const data = await response.json();
-        console.log('Response data:', data);
-        
-        if (data.success) {
-            currentQuestions = data.questions;
-            currentJobRole = jobRole;
-            currentTopic = topic;
-            
-            displayQuestions(data.questions);
-            enableActionButtons(true);
-            showNotification(`Generated ${data.questions.length} questions!`, 'success');
-            await loadStats();
+    setTimeout(() => {
+        let questions = [];
+        if (QUESTIONS[jobRole] && QUESTIONS[jobRole][topic] && QUESTIONS[jobRole][topic][currentDifficulty]) {
+            questions = [...QUESTIONS[jobRole][topic][currentDifficulty]];
         } else {
-            showNotification(data.error || 'Failed to generate questions', 'error');
+            questions = [
+                `What is ${topic}?`,
+                `Explain the core concepts of ${topic}.`,
+                `How would you implement ${topic} in a real-world scenario?`,
+                `What are the best practices for ${topic}?`,
+                `What are common challenges in ${topic}?`,
+                `How does ${topic} compare to alternative approaches?`,
+                `Describe a time you solved a complex problem using ${topic}.`,
+                `How do you ensure quality and performance when working with ${topic}?`,
+                `What tools or libraries do you prefer for ${topic}?`,
+                `How do you stay updated with changes in ${topic}?`,
+                `Explain a recent trend in ${topic}.`,
+                `How do you optimize performance in ${topic}?`
+            ];
         }
-    } catch (error) {
-        console.error('Error:', error);
-        showNotification(`Error: ${error.message}`, 'error');
-    } finally {
+        
+        // Shuffle & Pick
+        questions.sort(() => 0.5 - Math.random());
+        const selected = questions.slice(0, Math.min(count, questions.length));
+        
+        currentQuestions = selected;
+        currentJobRole = jobRole;
+        currentTopic = topic;
+        
+        // Save to History (LocalStorage)
+        const history = JSON.parse(localStorage.getItem('aiQuestionsHistory') || '[]');
+        history.unshift({
+            id: Date.now(),
+            job_role: jobRole,
+            topic: topic,
+            difficulty: currentDifficulty,
+            questions: selected,
+            created_at: new Date().toISOString()
+        });
+        localStorage.setItem('aiQuestionsHistory', JSON.stringify(history.slice(0, 50)));
+
+        displayQuestions(selected);
+        enableActionButtons(true);
+        showNotification(`Generated ${selected.length} questions!`, 'success');
+        loadStats();
+        
         document.getElementById('loadingOverlay').style.display = 'none';
         document.getElementById('generateBtn').disabled = false;
-    }
+    }, 800); // simulate API delay
 }
 
 // Display Questions
@@ -220,76 +248,57 @@ function copyAllQuestions() {
     });
 }
 
-async function downloadPDF() {
+function downloadPDF() {
     if (currentQuestions.length === 0) return;
     
     try {
-        const response = await fetch(`${API_BASE_URL}/download-pdf`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                questions: currentQuestions,
-                job_role: currentJobRole,
-                topic: currentTopic,
-                difficulty: currentDifficulty
-            })
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF();
+        
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(16);
+        pdf.text(`${currentJobRole} - ${currentTopic} (${currentDifficulty})`, 105, 20, null, null, "center");
+        
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(12);
+        
+        let yInfo = 40;
+        currentQuestions.forEach((q, i) => {
+            const splitText = pdf.splitTextToSize(`${i + 1}. ${q}`, 180);
+            
+            // Check if page limit reached
+            if (yInfo + (splitText.length * 7) > 280) {
+                pdf.addPage();
+                yInfo = 20;
+            }
+            
+            pdf.text(splitText, 15, yInfo);
+            yInfo += (splitText.length * 7) + 5;
         });
         
-        if (response.ok) {
-            const blob = await response.blob();
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `interview-questions-${Date.now()}.pdf`;
-            a.click();
-            window.URL.revokeObjectURL(url);
-            showNotification('PDF downloaded!', 'success');
-        } else {
-            showNotification('Failed to download PDF', 'error');
-        }
+        pdf.save(`interview-questions-${Date.now()}.pdf`);
+        showNotification('PDF downloaded!', 'success');
     } catch (error) {
-        showNotification('Error downloading PDF', 'error');
+        showNotification('Error creating PDF. Please ensure jsPDF loaded correctly.', 'error');
     }
 }
 
-async function getExplanation(question) {
-    try {
-        const response = await fetch(`${API_BASE_URL}/explain`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question: question })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            document.getElementById('explanationContent').innerHTML = data.explanation;
-            document.getElementById('explanationModal').style.display = 'block';
-        } else {
-            showNotification('Explanation not available', 'info');
-        }
-    } catch (error) {
-        showNotification('Error getting explanation', 'error');
-    }
+function getExplanation(question) {
+    document.getElementById('explanationContent').innerHTML = `
+        <p><strong>Question:</strong> ${escapeHtml(question)}</p>
+        <p><em>Note: Connecting to an external AI API requires backend integration. As a static site, explanations are limited.</em></p>
+        <p>Typically, a good answer for this would explain the core concepts clearly with an example, highlight pros and cons, and discuss real-world applications or edge cases.</p>
+    `;
+    document.getElementById('explanationModal').style.display = 'block';
 }
 
 function closeExplanation() {
     document.getElementById('explanationModal').style.display = 'none';
 }
 
-async function viewHistory() {
-    try {
-        const response = await fetch(`${API_BASE_URL}/history`);
-        const data = await response.json();
-        
-        if (data.success) {
-            displayHistory(data.history);
-        } else {
-            showNotification('Failed to load history', 'error');
-        }
-    } catch (error) {
-        showNotification('Failed to load history', 'error');
-    }
+function viewHistory() {
+    const historyData = JSON.parse(localStorage.getItem('aiQuestionsHistory') || '[]');
+    displayHistory(historyData);
 }
 
 function displayHistory(historyData) {
@@ -315,7 +324,6 @@ function displayHistory(historyData) {
             `;
         }).join('');
     }
-    
     section.style.display = 'block';
 }
 
@@ -323,21 +331,12 @@ function hideHistory() {
     document.getElementById('historySection').style.display = 'none';
 }
 
-async function clearHistory() {
+function clearHistory() {
     if (!confirm('Are you sure you want to clear all history?')) return;
-    try {
-        const response = await fetch(`${API_BASE_URL}/clear-history`, { method: 'POST' });
-        const data = await response.json();
-        if (data.success) {
-            showNotification('History cleared', 'success');
-            document.getElementById('historyContainer').innerHTML = '<p class="empty-state">No history available</p>';
-            loadStats();
-        } else {
-            showNotification('Failed to clear history', 'error');
-        }
-    } catch (error) {
-        showNotification('Failed to clear history', 'error');
-    }
+    localStorage.removeItem('aiQuestionsHistory');
+    showNotification('History cleared', 'success');
+    document.getElementById('historyContainer').innerHTML = '<p class="empty-state">No history available</p>';
+    loadStats();
 }
 
 function startVoiceInput() {
@@ -376,10 +375,8 @@ function parseVoiceInput(transcript) {
     else if (transcript.includes('data')) setJobRole('Data Scientist');
     else if (transcript.includes('full stack')) setJobRole('Full Stack Developer');
     
-    if (transcript.includes('machine learning') || transcript.includes('ml'))
-        setTopic('Machine Learning');
-    else if (transcript.includes('oop') || transcript.includes('object'))
-        setTopic('OOP');
+    if (transcript.includes('machine learning') || transcript.includes('ml')) setTopic('Machine Learning');
+    else if (transcript.includes('oop') || transcript.includes('object')) setTopic('OOP');
     else if (transcript.includes('sql')) setTopic('SQL');
     else if (transcript.includes('system design')) setTopic('System Design');
     
